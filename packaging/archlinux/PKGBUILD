@@ -10,9 +10,7 @@ depends=('gcc-libs' 'glibc' 'libglvnd' 'libxkbcommon' 'wayland'
          'libx11' 'libxcursor' 'libxrandr' 'libxi')
 makedepends=('cargo' 'git')
 optdepends=('azmap-gtk: show transmitter on an azimuthal map (m key)')
-# Builds the committed HEAD of the checkout this PKGBUILD lives in.
-# Once the repo is published, switch to: source=("git+$url.git")
-source=("$pkgname::git+file://$(realpath "${startdir:-.}/../..")")
+source=("$pkgname::git+$url.git")
 sha256sums=('SKIP')
 
 pkgver() {

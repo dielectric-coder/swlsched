@@ -1,7 +1,7 @@
 # swlsched
 
 A shortwave broadcast schedule dashboard for SWLs: a Rust/egui port of
-[SWL Schedule Tool](../SWLScheduleTool) (`swl-sched`). It uses the
+[SWL Schedule Tool](https://github.com/dielectric-coder/SWLScheduleTool) (`swl-sched`). It uses the
 [EiBi](http://eibispace.de/) schedule database and borrows its look from
 sdroxide's classic theme: navy panels, cyan accents, hot-pink cut-corner frames,
 and Chakra Petch / Share Tech Mono type.
@@ -62,10 +62,9 @@ Install: `cargo install --path .`, then optionally
 cd packaging/archlinux && makepkg -si
 ```
 
-This builds the **committed** `HEAD` of this checkout (commit first to package
-your changes) and installs `/usr/bin/swlsched`, a desktop entry, and the
-licenses. The version comes from git, e.g. `0.1.0.r2.g1a2b3c4`. Once the repo is
-published, point `source=` at its git URL instead.
+This builds the latest `main` from GitHub (push first to package your changes)
+and installs `/usr/bin/swlsched`, a desktop entry, and the licenses. The version
+comes from git, e.g. `0.1.0.r3.g1a2b3c4`.
 
 ## Files
 
