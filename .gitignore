@@ -1,1 +1,5 @@
 /target
+/packaging/archlinux/src/
+/packaging/archlinux/pkg/
+/packaging/archlinux/swlsched/
+/packaging/archlinux/*.pkg.tar.*

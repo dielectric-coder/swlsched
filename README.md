@@ -56,6 +56,17 @@ cargo test -- --ignored live_update       # downloads b26 from eibispace.de
 Install: `cargo install --path .`, then optionally
 `cp packaging/swlsched.desktop ~/.local/share/applications/`.
 
+### Arch Linux
+
+```bash
+cd packaging/archlinux && makepkg -si
+```
+
+This builds the **committed** `HEAD` of this checkout (commit first to package
+your changes) and installs `/usr/bin/swlsched`, a desktop entry, and the
+licenses. The version comes from git, e.g. `0.1.0.r2.g1a2b3c4`. Once the repo is
+published, point `source=` at its git URL instead.
+
 ## Files
 
 | What | Where |
