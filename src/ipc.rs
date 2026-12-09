@@ -21,17 +21,75 @@ pub fn demod_fifo() -> PathBuf {
     runtime_dir().join("swldemod-station.fifo")
 }
 
-/// Send `FA<hz:011>;` to a Kenwood-style CAT server.
-pub fn tune(host: &str, port: u16, freq_hz: u64) -> Result<(), String> {
-    let addr = (host, port)
-        .to_socket_addrs()
-        .map_err(|e| format!("{host}:{port}: {e}"))?
-        .next()
-        .ok_or_else(|| format!("{host}:{port}: no address"))?;
-    let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(2))
-        .map_err(|e| format!("CAT {host}:{port}: {e}"))?;
+/// Wire protocol of the CAT server behind `[radio] host:port`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CatProto {
+    /// Kenwood-style `FA<hz:011>;` (SWLDemodTool, most Kenwood/TS-2000 emulations).
+    Kenwood,
+    /// Hamlib `rigctld` network protocol: `F <hz>` answered by `RPRT 0`
+    /// (sdroxide, real rigctld, gqrx, SDR++…).
+    Rigctld,
+}
+
+impl CatProto {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "kenwood" | "ts2000" | "fa" => Some(Self::Kenwood),
+            "rigctld" | "hamlib" | "rigctl" => Some(Self::Rigctld),
+            _ => None,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Kenwood => "kenwood",
+            Self::Rigctld => "rigctld",
+        }
+    }
+}
+
+/// Tune the CAT server at `host:port` to `freq_hz`.
+pub fn tune(proto: CatProto, host: &str, port: u16, freq_hz: u64) -> Result<(), String> {
+    // Try every address: `localhost` may resolve to ::1 first while the
+    // server (sdroxide's rigctld, for one) listens on 127.0.0.1 only.
+    let mut last = format!("{host}:{port}: no address");
+    let mut conn = None;
+    for addr in (host, port).to_socket_addrs().map_err(|e| format!("{host}:{port}: {e}"))? {
+        match TcpStream::connect_timeout(&addr, Duration::from_secs(2)) {
+            Ok(s) => {
+                conn = Some(s);
+                break;
+            }
+            Err(e) => last = format!("CAT {host}:{port}: {e}"),
+        }
+    }
+    let mut s = conn.ok_or(last)?;
     s.set_write_timeout(Some(Duration::from_secs(2))).ok();
-    s.write_all(format!("FA{freq_hz:011};").as_bytes()).map_err(|e| format!("CAT write: {e}"))
+    match proto {
+        CatProto::Kenwood => {
+            s.write_all(format!("FA{freq_hz:011};").as_bytes()).map_err(|e| format!("CAT write: {e}"))
+        }
+        CatProto::Rigctld => {
+            s.write_all(format!("F {freq_hz}\n").as_bytes()).map_err(|e| format!("rigctld write: {e}"))?;
+            s.set_read_timeout(Some(Duration::from_secs(2))).ok();
+            let mut reply = Vec::new();
+            let mut byte = [0u8; 1];
+            while reply.len() < 256 {
+                match s.read(&mut byte) {
+                    Ok(1) if byte[0] == b'\n' => break,
+                    Ok(1) => reply.push(byte[0]),
+                    Ok(_) => break,
+                    Err(e) => return Err(format!("rigctld {host}:{port}: no reply ({e})")),
+                }
+            }
+            let _ = s.write_all(b"q\n");
+            let reply = String::from_utf8_lossy(&reply);
+            match reply.trim() {
+                "RPRT 0" => Ok(()),
+                "" => Err(format!("rigctld {host}:{port}: connection closed without reply")),
+                r => Err(format!("rigctld {host}:{port} refused: {r}")),
+            }
+        }
+    }
 }
 
 /// Write one line to a FIFO without blocking. Fails (ENXIO) when nobody is
@@ -199,14 +257,60 @@ mod tests {
             s.read_to_string(&mut buf).unwrap();
             buf
         });
-        tune("127.0.0.1", port, 9_420_000).unwrap();
+        tune(CatProto::Kenwood, "127.0.0.1", port, 9_420_000).unwrap();
         assert_eq!(h.join().unwrap(), "FA00009420000;");
+    }
+
+    /// Minimal rigctld: answer each line with `reply`, return what was sent.
+    fn fake_rigctld(reply: &'static str) -> (u16, std::thread::JoinHandle<String>) {
+        use std::io::BufRead;
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let h = std::thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            let mut w = s.try_clone().unwrap();
+            let mut got = String::new();
+            for line in std::io::BufReader::new(s).lines() {
+                let line = line.unwrap();
+                got.push_str(&line);
+                got.push('\n');
+                if line == "q" {
+                    break;
+                }
+                w.write_all(reply.as_bytes()).unwrap();
+            }
+            got
+        });
+        (port, h)
+    }
+
+    #[test]
+    fn tune_sends_rigctld_set_freq() {
+        let (port, h) = fake_rigctld("RPRT 0\n");
+        tune(CatProto::Rigctld, "127.0.0.1", port, 9_420_000).unwrap();
+        assert_eq!(h.join().unwrap(), "F 9420000\nq\n");
+    }
+
+    #[test]
+    fn tune_rigctld_reports_error_code() {
+        let (port, _h) = fake_rigctld("RPRT -1\n");
+        let e = tune(CatProto::Rigctld, "127.0.0.1", port, 1).unwrap_err();
+        assert!(e.ends_with("refused: RPRT -1"), "{e}");
+    }
+
+    #[test]
+    fn cat_proto_names() {
+        assert_eq!(CatProto::parse(" Rigctld "), Some(CatProto::Rigctld));
+        assert_eq!(CatProto::parse("hamlib"), Some(CatProto::Rigctld));
+        assert_eq!(CatProto::parse("kenwood"), Some(CatProto::Kenwood));
+        assert_eq!(CatProto::parse("tci"), None);
     }
 
     #[test]
     fn tune_reports_refused() {
         let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        assert!(tune("127.0.0.1", port, 1).is_err());
+        assert!(tune(CatProto::Kenwood, "127.0.0.1", port, 1).is_err());
+        assert!(tune(CatProto::Rigctld, "127.0.0.1", port, 1).is_err());
     }
 
     #[test]

@@ -97,6 +97,7 @@ impl Level {
 }
 
 pub struct Options {
+    pub radio_proto: ipc::CatProto,
     pub radio_host: String,
     pub radio_port: u16,
     pub config_path: PathBuf,
@@ -126,6 +127,7 @@ pub struct SwlApp {
     /// UTC minute the statuses in `rows` were computed for.
     status_minute: u32,
 
+    radio_proto: ipc::CatProto,
     radio_host: String,
     radio_port: u16,
     /// Map program launched by `m` when none is listening on the FIFO.
@@ -159,7 +161,7 @@ impl SwlApp {
 
     pub fn with_ctx(ctx: &egui::Context, opts: Options) -> Self {
         t::apply(ctx);
-        let Options { radio_host, radio_port, config_path, data_dir } = opts;
+        let Options { radio_proto, radio_host, radio_port, config_path, data_dir } = opts;
         let ini = Ini::load(&config_path);
         let (err_tx, err_rx) = mpsc::channel();
         let log_file =
@@ -183,6 +185,7 @@ impl SwlApp {
             scroll_to_cursor: false,
             sort: None,
             status_minute: utc_hhmm(),
+            radio_proto,
             radio_host,
             radio_port,
             map_cmd: ini
@@ -383,7 +386,7 @@ impl SwlApp {
             return self.error("Tune: frequency not numeric.");
         };
         let hz = (khz * 1000.0).round() as u64;
-        if let Err(e) = ipc::tune(&self.radio_host, self.radio_port, hz) {
+        if let Err(e) = ipc::tune(self.radio_proto, &self.radio_host, self.radio_port, hz) {
             return self.error(e);
         }
         ipc::fifo_send(&ipc::demod_fifo(), &format!("{}\n", row.sked.station));
@@ -749,7 +752,7 @@ impl SwlApp {
             ui.label(dim("·".into()));
             ui.label(dim(format!("{} schedules", self.schedule.len())));
             ui.label(dim("·".into()));
-            ui.label(dim(format!("CAT {}:{}", self.radio_host, self.radio_port)));
+            ui.label(dim(format!("CAT {} {}:{}", self.radio_proto.name(), self.radio_host, self.radio_port)));
             if !self.rows.is_empty() {
                 ui.label(dim("·".into()));
                 let on = self.rows.iter().filter(|r| r.on.active).count();
@@ -1159,6 +1162,7 @@ mod tests {
         let mut a = SwlApp::with_ctx(
             ctx,
             Options {
+                radio_proto: ipc::CatProto::Kenwood,
                 radio_host: "localhost".into(),
                 radio_port: 1,
                 config_path: std::env::temp_dir().join("swlsched-test-nonexistent.conf"),

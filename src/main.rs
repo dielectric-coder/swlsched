@@ -14,13 +14,14 @@ use config::Ini;
 const USAGE: &str = "\
 swlsched — shortwave broadcast schedule dashboard (EiBi data)
 
-Usage: swlsched [--host HOST] [--cat-port PORT]   open the dashboard
+Usage: swlsched [--host HOST] [--cat-port PORT] [--cat-proto P]   open the dashboard
        swlsched check <kHz>                     list broadcasts on a frequency
        swlsched update <season>                 download EiBi data (a26, b26, …)
 
 Options:
   --host HOST       Radio CAT server host (saved to config)
   --cat-port PORT   Radio CAT server port (saved to config)
+  --cat-proto P     kenwood (FA…;) or rigctld (sdroxide, hamlib) (saved to config)
   -V, --version     Print version
   -h, --help        Print this help
 
@@ -46,6 +47,7 @@ fn main() -> std::process::ExitCode {
 fn gui() -> eframe::Result {
     let mut host: Option<String> = None;
     let mut port: Option<u16> = None;
+    let mut proto: Option<ipc::CatProto> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let (flag, inline) = match a.split_once('=') {
@@ -64,6 +66,13 @@ fn gui() -> eframe::Result {
                 let v = value("--cat-port");
                 port = Some(v.parse().unwrap_or_else(|_| {
                     eprintln!("invalid port: {v}");
+                    std::process::exit(2)
+                }));
+            }
+            "--cat-proto" => {
+                let v = value("--cat-proto");
+                proto = Some(ipc::CatProto::parse(&v).unwrap_or_else(|| {
+                    eprintln!("invalid CAT protocol: {v} (kenwood or rigctld)");
                     std::process::exit(2)
                 }));
             }
@@ -86,11 +95,22 @@ fn gui() -> eframe::Result {
     let ini = Ini::load(&config_path);
     let radio_host = host.clone().unwrap_or_else(|| ini.get("radio", "host").unwrap_or("localhost").to_string());
     let radio_port = port.unwrap_or_else(|| ini.get("radio", "port").and_then(|p| p.parse().ok()).unwrap_or(4532));
-    if (host.is_some() || port.is_some())
+    let radio_proto = proto.unwrap_or_else(|| match ini.get("radio", "protocol") {
+        None => ipc::CatProto::Kenwood,
+        Some(v) => ipc::CatProto::parse(v).unwrap_or_else(|| {
+            eprintln!("warning: unknown [radio] protocol {v:?}, using kenwood");
+            ipc::CatProto::Kenwood
+        }),
+    });
+    if (host.is_some() || port.is_some() || proto.is_some())
         && let Err(e) = config::save_section(
             &config_path,
             "radio",
-            &[("host", radio_host.clone()), ("port", radio_port.to_string())],
+            &[
+                ("host", radio_host.clone()),
+                ("port", radio_port.to_string()),
+                ("protocol", radio_proto.name().to_string()),
+            ],
         ) {
             eprintln!("warning: could not save radio config: {e}");
         }
@@ -108,6 +128,6 @@ fn gui() -> eframe::Result {
     eframe::run_native(
         "swlsched",
         native,
-        Box::new(move |cc| Ok(Box::new(SwlApp::new(cc, Options { radio_host, radio_port, config_path, data_dir })))),
+        Box::new(move |cc| Ok(Box::new(SwlApp::new(cc, Options { radio_proto, radio_host, radio_port, config_path, data_dir })))),
     )
 }

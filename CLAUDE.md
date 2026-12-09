@@ -22,7 +22,7 @@ not separate binaries: the Python package `eibi-swl-dashboard` owns `/usr/bin/ch
 
 ```bash
 cargo run --release                         # run the app
-cargo run --release -- --host H --cat-port P   # saved to [radio] in config
+cargo run --release -- --host H --cat-port P --cat-proto rigctld   # saved to [radio] in config
 cargo run -- check 9420                     # checksked equivalent
 cargo run -- update b26                     # updatesked equivalent
 cargo test                                  # unit + headless UI tests (hermetic)
@@ -69,7 +69,9 @@ Key flows in `app.rs`:
 
 ### External interfaces (must stay wire-compatible)
 
-- CAT: TCP to `[radio] host:port` (default `localhost:4532`), payload `FA%011d;` in Hz.
+- CAT: TCP to `[radio] host:port` (default `localhost:4532`). `[radio] protocol`: `kenwood`
+  (default) sends `FA%011d;` in Hz; `rigctld` sends `F <hz>\n`, expects `RPRT 0`, then `q`
+  (sdroxide's built-in rigctld server, hamlib, gqrx).
 - `$XDG_RUNTIME_DIR/swldemod-station.fifo`: `station\n` on tune.
 - `$XDG_RUNTIME_DIR/azmap-target.fifo`: `lat,lon,Station (freq kHz)|station|freq kHz|country|site|lang|target\n`.
   Opened `O_NONBLOCK`, so ENXIO means no reader. On `m` with no reader, launch

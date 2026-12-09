@@ -20,8 +20,9 @@ and Chakra Petch / Share Tech Mono type.
   several QTHs from the drop-down.
 - **Station detail** (Enter or double-click): country, transmitter site and
   coordinates, language and target area, with names spelled out.
-- **Tune** (`t`): sends `FA<Hz>;` to a Kenwood-style CAT server, sends the
-  station name to SWLDemodTool's FIFO, and updates the map if it is running.
+- **Tune** (`t`): tunes the radio over TCP CAT, either Kenwood-style
+  `FA<Hz>;` or the hamlib rigctld protocol (`[radio] protocol = rigctld`, for
+  sdroxide's built-in rigctld server, hamlib, gqrx…), sends the station name to SWLDemodTool's FIFO, and updates the map if it is running.
 - **Map** (`m`): sends the target to a running map through
   `$XDG_RUNTIME_DIR/azmap-target.fifo`, or launches a new instance (detached,
   keeping the map's own center). The map app is
@@ -64,6 +65,7 @@ file fails. Colour is only used on a terminal, and `NO_COLOR` turns it off.
 ```bash
 cargo run --release
 cargo run --release -- --host 192.168.1.50 --cat-port 4532   # saved to config
+cargo run --release -- --cat-proto rigctld                    # tune sdroxide
 cargo test                                # unit + headless UI tests
 cargo test -- --ignored live_update       # downloads b26 from eibispace.de
 ```

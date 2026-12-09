@@ -11,15 +11,19 @@ name = Montreal, QC
 # lon = -74.0
 # name = Cottage
 
-# Radio CAT control via EladSpectrum TCP server.
-# Start EladSpectrum with: ./elad-spectrum -c 4532 -l any
-# Press 't' in the dashboard to tune the radio to the selected frequency.
-# These values can also be set via --host and --cat-port flags,
+# Radio CAT control over TCP. Press 't' in the dashboard to tune the radio
+# to the selected frequency.
+#   protocol = kenwood  sends FA<hz>; (EladSpectrum: ./elad-spectrum -c 4532 -l any)
+#   protocol = rigctld  sends the hamlib "F <hz>" command (sdroxide's built-in
+#                       rigctld server, default 127.0.0.1:4532; hamlib rigctld,
+#                       gqrx, SDR++)
+# These values can also be set via --host, --cat-port and --cat-proto flags,
 # which are saved here automatically for next time.
 #
 # [radio]
 # host = localhost
 # port = 4532
+# protocol = kenwood
 
 # Map app for the 'm' key. If a map is already running, the target is sent
 # through $XDG_RUNTIME_DIR/azmap-target.fifo; otherwise this program is
