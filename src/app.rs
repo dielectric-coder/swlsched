@@ -128,6 +128,8 @@ pub struct SwlApp {
 
     radio_host: String,
     radio_port: u16,
+    /// Map program launched by `m` when none is listening on the FIFO.
+    map_cmd: String,
     log_file: PathBuf,
     log_listener: String,
 
@@ -183,6 +185,12 @@ impl SwlApp {
             status_minute: utc_hhmm(),
             radio_host,
             radio_port,
+            map_cmd: ini
+                .get("map", "command")
+                .filter(|c| !c.trim().is_empty())
+                .unwrap_or(ipc::DEFAULT_MAP_CMD)
+                .trim()
+                .to_string(),
             log_file,
             log_listener: ini.get("logging", "listener").unwrap_or("").to_string(),
             messages: Vec::new(),
@@ -396,7 +404,7 @@ impl SwlApp {
             return;
         }
         let ctx = ctx.clone();
-        ipc::launch_azmap(&mt, self.err_tx.clone(), move || ctx.request_repaint());
+        ipc::launch_map(&self.map_cmd, &mt, self.err_tx.clone(), move || ctx.request_repaint());
     }
 
     fn open_log(&mut self) {
@@ -715,7 +723,7 @@ impl SwlApp {
                             if chip(ui, false, "TUNE").on_hover_text("Tune radio via CAT (t)").clicked() {
                                 self.action_tune();
                             }
-                            if chip(ui, false, "MAP").on_hover_text("Show in azmap-gtk (m)").clicked() {
+                            if chip(ui, false, "MAP").on_hover_text(format!("Show in {} (m)", self.map_cmd)).clicked() {
                                 self.action_map(ui.ctx());
                             }
                             if chip(ui, false, "ZOOM").on_hover_text("Nearest on-air neighbours (z)").clicked() {

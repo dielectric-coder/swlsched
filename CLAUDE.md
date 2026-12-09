@@ -44,7 +44,7 @@ Single binary crate, `src/`:
 | `sked.rs` | `compute_on_air` (port of `_schedule.py`), haversine, bearing, compass |
 | `data.rs` | EiBi CSV, `transmitter-sites.json`, country/target/language lookups, site resolution |
 | `update.rs` | Downloader (`ureq`, plain HTTP, 10 MB cap, Latin-1→UTF-8) + README §IV site extractor |
-| `ipc.rs` | CAT `FA<Hz:011>;` over TCP, non-blocking FIFO writes, detached azmap-gtk launch |
+| `ipc.rs` | CAT `FA<Hz:011>;` over TCP, non-blocking FIFO writes, detached map-app launch |
 | `config.rs` | Minimal INI reader; `save_section` rewrites one section and keeps comments |
 | `paths.rs` | XDG paths + first-run seeding |
 
@@ -52,7 +52,7 @@ Key flows in `app.rs`:
 - `App::ui` only calls `SwlApp::draw(ui)`; tests drive `draw` directly.
 - `handle_keys` runs **before** widgets each frame. Single-letter shortcuts fire only when no
   widget has focus and no modal is open; F5 works anywhere.
-- Background work (schedule update, azmap startup errors) reports through `mpsc` channels drained
+- Background work (schedule update, map-app startup errors) reports through `mpsc` channels drained
   in `poll_background`; workers call `ctx.request_repaint()`.
 - `Row.zoom` marks neighbour rows inserted by `action_zoom`; sorting drops them.
 
@@ -73,8 +73,9 @@ Key flows in `app.rs`:
 - `$XDG_RUNTIME_DIR/swldemod-station.fifo`: `station\n` on tune.
 - `$XDG_RUNTIME_DIR/azmap-target.fifo`: `lat,lon,Station (freq kHz)|station|freq kHz|country|site|lang|target\n`.
   Opened `O_NONBLOCK`, so ENXIO means no reader. On `m` with no reader, launch
-  `azmap-gtk <lat> <lon> -t <name> -d <detail>` in a new session (`setsid`). **Never pass a
-  center**: azmap-gtk reads it from its own config.
+  `<map> <lat> <lon> -t <name> -d <detail>` in a new session (`setsid`), where `<map>` is
+  `[map] command` from the config, default `swlmap` (azmap-gtk has the same CLI). **Never pass a
+  center**: the map reads it from its own config.
 - Log CSV header: `date,time_utc,listener,station,frequency_khz,mode,bandwidth,sinpo,remarks`.
 
 CLI output is buffered and written with errors ignored (`cli::flush`), because `println!` panics on a
@@ -108,7 +109,7 @@ a scratch dir, add `egui_kittest = { version = "0.36", features = ["wgpu", "snap
 dev-dependency **in the copy only** (it pulls wgpu; keep it out of this repo), and render with
 `Harness::builder().with_size(..).build_ui_state(|ui, app| app.draw(ui), app)`, then
 `h.render()?.save(path)`. On harness pass 0, call `theme::apply(ui.ctx())` and return without drawing.
-Ask the user to check real-window behaviour, and anything involving azmap-gtk.
+Ask the user to check real-window behaviour, and anything involving the map app.
 
 ## Packaging
 

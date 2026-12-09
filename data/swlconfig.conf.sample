@@ -20,3 +20,11 @@ name = Montreal, QC
 # [radio]
 # host = localhost
 # port = 4532
+
+# Map app for the 'm' key. If a map is already running, the target is sent
+# through $XDG_RUNTIME_DIR/azmap-target.fifo; otherwise this program is
+# launched as: <command> <lat> <lon> -t <name> -d <detail>
+# swlmap (default) and azmap-gtk both work.
+#
+# [map]
+# command = swlmap

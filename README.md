@@ -21,9 +21,12 @@ and Chakra Petch / Share Tech Mono type.
 - **Station detail** (Enter or double-click): country, transmitter site and
   coordinates, language and target area, with names spelled out.
 - **Tune** (`t`): sends `FA<Hz>;` to a Kenwood-style CAT server, sends the
-  station name to SWLDemodTool's FIFO, and updates azmap-gtk if it is running.
-- **Map** (`m`): sends the target to a running azmap-gtk through its FIFO, or
-  launches a new instance (detached, keeping azmap's own center).
+  station name to SWLDemodTool's FIFO, and updates the map if it is running.
+- **Map** (`m`): sends the target to a running map through
+  `$XDG_RUNTIME_DIR/azmap-target.fifo`, or launches a new instance (detached,
+  keeping the map's own center). The map app is
+  [swlmap](https://github.com/dielectric-coder/swlmap) by default; set
+  `[map] command = azmap-gtk` in the config to use azmap-gtk instead.
 - **Zoom** (`z`): inserts the nearest on-air stations below and above the
   selected frequency, shown in cyan.
 - **Log** (`l`): a log-entry form that appends to a CSV file
@@ -82,7 +85,7 @@ comes from git, e.g. `0.1.0.r3.g1a2b3c4`.
 
 | What | Where |
 |---|---|
-| Config (INI: `[qth]`, `[qth:label]`, `[radio]`, `[logging]`) | `~/.config/swlsched/swlconfig.conf` |
+| Config (INI: `[qth]`, `[qth:label]`, `[radio]`, `[logging]`, `[map]`) | `~/.config/swlsched/swlconfig.conf` |
 | Schedule data | `~/.local/share/swlsched/` |
 
 On first run the config is copied from the Python tool's
@@ -101,7 +104,7 @@ src/theme.rs    palette, fonts, cut-corner frames, chips (from sdroxide)
 src/sked.rs     ON AIR / NEXT arithmetic, haversine, bearing
 src/data.rs     EiBi CSV, sites JSON, country/target/language lookups
 src/update.rs   downloader + README §IV transmitter-site extractor
-src/ipc.rs      CAT tune, FIFOs, azmap-gtk launch
+src/ipc.rs      CAT tune, FIFOs, map app launch
 src/config.rs   INI read / section-preserving write
 src/paths.rs    XDG paths and first-run seeding
 data/           bundled country/target codes, sample config, b26 snapshot

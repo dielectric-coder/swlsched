@@ -1,5 +1,6 @@
-//! Talking to the outside world: CAT tuning, the SWLDemodTool and azmap-gtk
-//! FIFOs, and launching azmap-gtk.
+//! Talking to the outside world: CAT tuning, the SWLDemodTool and map
+//! FIFOs, and launching the map app (swlmap by default, or azmap-gtk; both
+//! read the same `azmap-target.fifo`).
 
 use std::fs::OpenOptions;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -59,15 +60,19 @@ impl MapTarget {
 
 const AZMAP_STARTUP: Duration = Duration::from_secs(3);
 
-/// Launch azmap-gtk detached (own session). The center is deliberately not
-/// passed — azmap-gtk reads it from its own config. A watcher thread reaps
-/// the child and reports an error through `errors` only if it dies during
-/// startup.
-pub fn launch_azmap(t: &MapTarget, errors: Sender<String>, wake: impl Fn() + Send + 'static) {
+/// Default map program; `[map] command` in the config overrides it.
+pub const DEFAULT_MAP_CMD: &str = "swlmap";
+
+/// Launch the map app `prog` (swlmap or azmap-gtk — same CLI) detached, in
+/// its own session. The center is deliberately not passed — the map reads it
+/// from its own config. A watcher thread reaps the child and reports an
+/// error through `errors` only if it dies during startup.
+pub fn launch_map(prog: &str, t: &MapTarget, errors: Sender<String>, wake: impl Fn() + Send + 'static) {
+    let prog = prog.to_string();
     let mut errfile = match tempfile() {
         Ok(f) => f,
         Err(e) => {
-            let _ = errors.send(format!("azmap-gtk: {e}"));
+            let _ = errors.send(format!("{prog}: {e}"));
             return;
         }
     };
@@ -75,7 +80,7 @@ pub fn launch_azmap(t: &MapTarget, errors: Sender<String>, wake: impl Fn() + Sen
         Ok(f) => Stdio::from(f),
         Err(_) => Stdio::null(),
     };
-    let mut cmd = Command::new("azmap-gtk");
+    let mut cmd = Command::new(&prog);
     cmd.arg(t.lat.to_string())
         .arg(t.lon.to_string())
         .arg("-t")
@@ -95,12 +100,12 @@ pub fn launch_azmap(t: &MapTarget, errors: Sender<String>, wake: impl Fn() + Sen
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            let _ = errors.send("azmap-gtk not found on PATH.".into());
+            let _ = errors.send(format!("{prog} not found on PATH."));
             wake();
             return;
         }
         Err(e) => {
-            let _ = errors.send(format!("azmap-gtk: {e}"));
+            let _ = errors.send(format!("{prog}: {e}"));
             wake();
             return;
         }
@@ -125,7 +130,7 @@ pub fn launch_azmap(t: &MapTarget, errors: Sender<String>, wake: impl Fn() + Sen
                     Err(e) => e.to_string(),
                 }
             };
-            let _ = errors.send(format!("azmap-gtk failed: {reason}"));
+            let _ = errors.send(format!("{prog} failed: {reason}"));
             wake();
         }
     });
@@ -135,7 +140,7 @@ pub fn launch_azmap(t: &MapTarget, errors: Sender<String>, wake: impl Fn() + Sen
 fn tempfile() -> std::io::Result<std::fs::File> {
     let dir = std::env::temp_dir();
     for n in 0..100u32 {
-        let p = dir.join(format!("swlsched-azmap-{}-{n}", std::process::id()));
+        let p = dir.join(format!("swlsched-map-{}-{n}", std::process::id()));
         match OpenOptions::new().read(true).write(true).create_new(true).open(&p) {
             Ok(f) => {
                 let _ = std::fs::remove_file(&p);
@@ -150,6 +155,37 @@ fn tempfile() -> std::io::Result<std::fs::File> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn launch_map_passes_azmap_cli() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("swlsched-maptest-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("args");
+        let stub = dir.join("fake-map");
+        std::fs::write(&stub, format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > {}\n", out.display())).unwrap();
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let t = MapTarget {
+            lat: 52.3,
+            lon: 5.1,
+            name: "R. NL (6020 kHz)".into(),
+            detail: "R. NL|6020 kHz|HOL|Flevoland|E|NAm".into(),
+        };
+        let (tx, rx) = std::sync::mpsc::channel();
+        launch_map(stub.to_str().unwrap(), &t, tx.clone(), || {});
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while !out.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        let args = std::fs::read_to_string(&out).unwrap();
+        assert_eq!(args, "52.3\n5.1\n-t\nR. NL (6020 kHz)\n-d\nR. NL|6020 kHz|HOL|Flevoland|E|NAm\n");
+        assert!(rx.recv_timeout(Duration::from_millis(500)).is_err(), "no error expected");
+
+        launch_map("swlsched-no-such-map", &t, tx, || {});
+        assert_eq!(rx.recv_timeout(Duration::from_secs(1)).unwrap(), "swlsched-no-such-map not found on PATH.");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     use super::*;
     use std::net::TcpListener;
 
