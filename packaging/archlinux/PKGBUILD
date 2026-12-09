@@ -1,6 +1,6 @@
 # Maintainer: Michel Lachaine <mike@mikelachaine.ca>
 pkgname=swlsched
-pkgver=0.1.0.r3.gdf1c06d
+pkgver=0.1.0.r6.g8a9be61
 pkgrel=1
 pkgdesc="Shortwave broadcast schedule dashboard (EiBi) — egui GUI"
 arch=('x86_64' 'aarch64')
