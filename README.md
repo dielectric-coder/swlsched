@@ -32,6 +32,18 @@ and Chakra Petch / Share Tech Mono type.
   eibispace.de, converts it to UTF-8 and re-extracts the transmitter sites. The
   download runs on a background thread, with progress shown in the messages pane.
 
+## Command line
+
+The terminal equivalents of the Python tool's `checksked` and `updatesked`:
+
+```bash
+swlsched check 9420     # every broadcast on 9420 kHz; ON AIR rows in green
+swlsched update b26     # download season b26 into the data dir
+```
+
+`check` prints the same columns as `checksked`. `update` exits non-zero if any
+file fails. Colour is only used on a terminal, and `NO_COLOR` turns it off.
+
 ## Keys
 
 | Key | Action |
@@ -82,7 +94,8 @@ the binary. The config format is the same as the Python tool's.
 ## Layout
 
 ```
-src/main.rs     CLI args, window setup
+src/main.rs     CLI args, subcommand dispatch, window setup
+src/cli.rs      `check` and `update` subcommands
 src/app.rs      UI: panels, table, modals, actions, key handling
 src/theme.rs    palette, fonts, cut-corner frames, chips (from sdroxide)
 src/sked.rs     ON AIR / NEXT arithmetic, haversine, bearing

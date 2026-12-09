@@ -146,11 +146,6 @@ fn utc_hhmm() -> u32 {
     now.hour() * 100 + now.minute()
 }
 
-fn freq_matches(query: &str, freq: &str) -> bool {
-    query == freq
-        || matches!((query.parse::<f64>(), freq.parse::<f64>()), (Ok(a), Ok(b)) if (a - b).abs() < 1e-6)
-}
-
 fn csv_field(s: &str) -> String {
     if s.contains([',', '"', '\n', '\r']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() }
 }
@@ -248,7 +243,7 @@ impl SwlApp {
         let mut rows: Vec<Row> = self
             .schedule
             .iter()
-            .filter(|r| freq.is_empty() || freq_matches(&freq, &r.freq))
+            .filter(|r| freq.is_empty() || data::freq_matches(&freq, &r.freq))
             .filter(|r| query.is_empty() || r.station.to_lowercase().contains(&query))
             .map(|r| self.build_row(r, now, false))
             .collect();

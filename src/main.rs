@@ -1,4 +1,5 @@
 mod app;
+mod cli;
 mod config;
 mod data;
 mod ipc;
@@ -13,7 +14,9 @@ use config::Ini;
 const USAGE: &str = "\
 swlsched — shortwave broadcast schedule dashboard (EiBi data)
 
-Usage: swlsched [--host HOST] [--cat-port PORT]
+Usage: swlsched [--host HOST] [--cat-port PORT]   open the dashboard
+       swlsched check <kHz>                     list broadcasts on a frequency
+       swlsched update <season>                 download EiBi data (a26, b26, …)
 
 Options:
   --host HOST       Radio CAT server host (saved to config)
@@ -24,7 +27,23 @@ Options:
 Keys: / search · ↑↓ move · Enter detail · t tune · m map · z zoom
       l log · F5 update · Esc unfocus/close · q quit";
 
-fn main() -> eframe::Result {
+fn main() -> std::process::ExitCode {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    match argv.first().map(String::as_str) {
+        Some("check") => return cli::check(&argv[1..]),
+        Some("update") => return cli::update(&argv[1..]),
+        _ => {}
+    }
+    match gui() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("swlsched: {e}");
+            std::process::ExitCode::from(1)
+        }
+    }
+}
+
+fn gui() -> eframe::Result {
     let mut host: Option<String> = None;
     let mut port: Option<u16> = None;
     let mut args = std::env::args().skip(1);

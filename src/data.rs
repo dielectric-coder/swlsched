@@ -86,6 +86,12 @@ impl Sites {
     }
 }
 
+/// A frequency query matches exactly, or numerically (`9420` = `9420.0`).
+pub fn freq_matches(query: &str, freq: &str) -> bool {
+    query == freq
+        || matches!((query.parse::<f64>(), freq.parse::<f64>()), (Ok(a), Ok(b)) if (a - b).abs() < 1e-6)
+}
+
 /// Semicolon-separated EiBi CSV (no quoting in practice). Header skipped.
 pub fn load_schedule(path: &Path) -> Vec<SkedRow> {
     let Ok(bytes) = fs::read(path) else { return Vec::new() };

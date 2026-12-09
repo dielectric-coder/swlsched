@@ -14,12 +14,17 @@ Behaviour should stay in step with the Python tool unless a difference is delibe
 deliberate differences so far: QTH is a drop-down, column headers sort, ON AIR/NEXT refresh
 every minute, tune accepts decimal kHz, errors go to the status line and messages pane
 instead of a terminal bell, and schedule update runs in-process (no `updatesked` subprocess).
+`checksked`/`updatesked` are subcommands (`swlsched check <kHz>`, `swlsched update <season>`),
+not separate binaries: the Python package `eibi-swl-dashboard` owns `/usr/bin/checksked` and
+`/usr/bin/updatesked`, and same-named files would conflict in pacman.
 
 ## Commands
 
 ```bash
 cargo run --release                         # run the app
 cargo run --release -- --host H --cat-port P   # saved to [radio] in config
+cargo run -- check 9420                     # checksked equivalent
+cargo run -- update b26                     # updatesked equivalent
 cargo test                                  # unit + headless UI tests (hermetic)
 cargo test -- --ignored live_update         # downloads b26 from eibispace.de into a temp dir
 cargo clippy --all-targets                  # keep it warning-free
@@ -32,7 +37,8 @@ Single binary crate, `src/`:
 
 | Module | Role |
 |---|---|
-| `main.rs` | Hand-rolled CLI parsing (`--host`, `--cat-port`, `-V`, `-h`), window options |
+| `main.rs` | Dispatches `check`/`update` subcommands, else parses GUI flags (`--host`, `--cat-port`, `-V`, `-h`) and opens the window |
+| `cli.rs` | `check` (port of `checksked.py`: same columns, French headings, status only on ON AIR rows) and `update` |
 | `app.rs` | `SwlApp`: panels, `egui_extras` table, Detail/Log modals, actions, key handling |
 | `theme.rs` | Palette constants, fonts, `angled_frame`, `chip`, cut-corner border, hazard stripes |
 | `sked.rs` | `compute_on_air` (port of `_schedule.py`), haversine, bearing, compass |
@@ -70,6 +76,9 @@ Key flows in `app.rs`:
   `azmap-gtk <lat> <lon> -t <name> -d <detail>` in a new session (`setsid`). **Never pass a
   center**: azmap-gtk reads it from its own config.
 - Log CSV header: `date,time_utc,listener,station,frequency_khz,mode,bandwidth,sinpo,remarks`.
+
+CLI output is buffered and written with errors ignored (`cli::flush`), because `println!` panics on a
+closed pipe (`swlsched check 9420 | head`). Use that, not `println!`, for stdout in `cli.rs`.
 
 ## egui / eframe 0.36 gotchas
 
