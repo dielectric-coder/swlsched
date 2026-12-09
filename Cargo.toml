@@ -1,0 +1,27 @@
+[package]
+name = "swlsched"
+version = "0.1.0"
+edition = "2024"
+description = "Shortwave broadcast schedule dashboard (EiBi data) — egui port of SWL Schedule Tool"
+license = "GPL-3.0-or-later"
+readme = "README.md"
+
+[dependencies]
+eframe = { version = "0.36.1", default-features = false, features = [
+    "accesskit",
+    "default_fonts",
+    "glow",
+    "wayland",
+    "x11",
+] }
+egui_extras = { version = "0.36" }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3", default-features = false }
+libc = "0.2"
+
+[profile.release]
+lto = "thin"
+strip = true

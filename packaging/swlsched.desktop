@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=SWL Schedule
+Comment=Shortwave broadcast schedule dashboard (EiBi)
+Exec=swlsched
+Terminal=false
+Type=Application
+Icon=radio
+Categories=HamRadio;Network;
+StartupWMClass=swlsched
