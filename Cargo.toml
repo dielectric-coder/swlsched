@@ -1,6 +1,6 @@
 [package]
 name = "swlsched"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Shortwave broadcast schedule dashboard (EiBi data) — egui port of SWL Schedule Tool"
 license = "GPL-3.0-or-later"
