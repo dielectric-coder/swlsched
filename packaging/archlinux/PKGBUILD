@@ -1,6 +1,6 @@
 # Maintainer: Michel Lachaine <mike@mikelachaine.ca>
 pkgname=swlsched
-pkgver=0.1.1.r10.geeebf33
+pkgver=0.1.1.r11.g2f2c34f
 pkgrel=1
 pkgdesc="Shortwave broadcast schedule dashboard (EiBi) — egui GUI"
 arch=('x86_64' 'aarch64')
@@ -12,6 +12,9 @@ makedepends=('cargo' 'git')
 optdepends=('swlmap: show transmitter on a great-circle map (m key)')
 source=("$pkgname::git+$url.git")
 sha256sums=('SKIP')
+# makepkg's LTO flags make cc emit GCC LTO bytecode for C that crates build
+# themselves, which rust-lld cannot link (it broke swlmap's bundled AWS-LC).
+options=('!lto')
 
 pkgver() {
     cd "$pkgname"
